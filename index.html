@@ -1106,6 +1106,7 @@ var FLG = { rain: ['Rain likely', 'Heavy rain'], cold: ['Cold', 'Very cold'], he
 function flagText(f, lo) {
   var w = runsText(f.runs, lo), p = f.peak;
   if (f.k === 'storm') return 'Thunderstorms possible ' + w;
+  if (f.k === 'rain' && f.lv < 2 && p.pop != null && p.pop < 60) return 'Rain possible ' + w + ', ' + Math.round(p.pop) + ' percent chance';   /* flagged on amount, not odds */
   var tail = f.k === 'cold' || f.k === 'heat' ? ', feels like ' + Math.round(p.f) + ' at ' + hlab(p.hr) : f.k === 'wind' ? ', gusts to ' + Math.round(p.gust) + ' mph' : f.k === 'uv' ? ', UV index ' + Math.round(p.uv) :
     f.lv < 2 && p.pop != null ? ', up to ' + Math.round(p.pop) + ' percent chance' : '';
   return FLG[f.k][f.lv - 1] + ' ' + w + tail;
