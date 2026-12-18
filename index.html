@@ -1056,9 +1056,10 @@ function dailyOf(date) {
   if (!wx) return null; var d = wx.d, i = d.time.indexOf(date); if (i < 0 || d.temperature_2m_max[i] == null) return null;
   return { hi: d.temperature_2m_max[i], lo: d.temperature_2m_min[i], pop: d.precipitation_probability_max[i], code: d.weather_code[i], set: d.sunset ? d.sunset[i] : null };
 }
-function skyCode(date, dl) {   /* headline sky for a day card. The daily code says Rain for one damp hour overnight, so read the park hours instead. */
-  var hs = wxHours(date, WX0, WX1); if (hs.length < 6) return dl.code;
-  var wet = hs.filter(function (x) { return x.code >= 95 || (x.code >= 51 && (x.pop >= 30 || x.pr >= 0.02)); });
+function skyCode(date, dl, from) {   /* headline sky for a day card. The daily code says Rain for one damp hour, so read the park hours still ahead. */
+  var hs = wxHours(date, from > WX0 && from < WX1 - 2 ? from : WX0, WX1); if (hs.length < 3) return dl.code;
+  var storm = hs.filter(function (x) { return x.code >= 95; }), wet = hs.filter(function (x) { return x.code >= 51 && x.code < 95 && x.pop >= 30; });
+  if (storm.length) return storm[0].code;
   if (wet.length) return Math.max.apply(null, wet.map(function (x) { return x.code; }));
   var n = {}, best = null;
   hs.forEach(function (x) { var c = x.code >= 51 ? 3 : x.code; n[c] = (n[c] || 0) + 1; if (best == null || n[c] > n[best]) best = c; });
@@ -1231,10 +1232,11 @@ function nowCard(n, withDay) {
 function dayCard(td, n) {
   var isToday = td.d === n.date, dl = dailyOf(td.d), dw = dl ? dayWx(td.d, isToday ? n.hour : WX0) : null, out = dnum(td.d) - dnum(n.date);
   var h = '<article class="day' + (isToday ? ' today' : '') + '"><header>' + (dw ? sgn(dw.lv) : '<span class="nosign"></span>') + '<div class="dt"><small>' + dlab(td.d) + (isToday ? ', today' : out === 1 ? ', tomorrow' : '') + '</small><h3>' + (td.park ? P[td.park].name : 'No park planned') + '</h3></div>';
-  if (dl) h += '<div class="dtemp">' + wxIcon(skyCode(td.d, dl), 1) + '<b>' + Math.round(dl.hi) + '°</b><span>' + Math.round(dl.lo) + '°</span></div>';
+  var sky = dl ? skyCode(td.d, dl, isToday ? n.hour : WX0) : null;
+  if (dl) h += '<div class="dtemp">' + wxIcon(sky, 1) + '<b>' + Math.round(dl.hi) + '°</b><span>' + Math.round(dl.lo) + '°</span></div>';
   h += '</header>';
   if (dl) {
-    h += '<p class="sum">' + wxName(skyCode(td.d, dl)) + '. High ' + Math.round(dl.hi) + ', low ' + Math.round(dl.lo) + '. Rain chance ' + Math.round(dl.pop || 0) + ' percent.' + (dl.set ? ' Sunset ' + tlab(dl.set.slice(11, 16)) + '.' : '') + '</p>';
+    h += '<p class="sum">' + wxName(sky) + '. High ' + Math.round(dl.hi) + ', low ' + Math.round(dl.lo) + '. Rain chance ' + Math.round(dl.pop || 0) + ' percent.' + (dl.set ? ' Sunset ' + tlab(dl.set.slice(11, 16)) + '.' : '') + '</p>';
     if (dw) h += flagsHtml(dw) + meansHtml(dw, td.park);
     if (out > 7) h += '<p class="small">More than a week out. Treat this as a rough guide.</p>';
   } else if (wx || out > 15) h += '<p class="soon">Forecast opens ' + dlab(dadd(td.d, -15), 1) + '.</p>';
