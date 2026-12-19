@@ -536,7 +536,17 @@ a.nvgo{text-decoration:none}
 .nvme{pointer-events:none}
 .nvme .dot{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#1A73E8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
 .nvme .beam{position:absolute;left:50%;top:50%;width:76px;height:62px;margin:-62px 0 0 -38px;background:linear-gradient(to top,rgba(26,115,232,.6),rgba(26,115,232,0));clip-path:polygon(50% 100%,0 0,100% 0);transform-origin:50% 100%;display:none}
-.nvpin svg{width:30px;height:40px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.nvpin svg{width:30px;height:40px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));transform:rotate(var(--nvrot,0deg)) scaleY(var(--nvsy,1));transform-origin:50% 97.5%}
+.nvk{display:block;width:10px;height:10px;transform:rotate(var(--nvrot,0deg)) scaleY(var(--nvsy,1));transform-origin:5px 5px}
+.nvlm.dest .nvk{transform-origin:5px -4px}
+.nav.spin #navmap{transition:transform .3s linear;will-change:transform}
+.nav.spin .nvk,.nav.spin .nvpin svg{transition:transform .3s linear}
+.nav.tilt{background:#DDE4EA}
+.nvfog{position:absolute;left:0;right:0;top:0;height:0;z-index:2;pointer-events:none;background:linear-gradient(#DDE4EA 62%,rgba(221,228,234,0))}
+.nvview{display:flex;margin-top:12px;border:1px solid #DADCE0;border-radius:999px;overflow:hidden;background:#fff}
+.nvview button{flex:1 1 auto;min-width:0;border:0;background:none;padding:11px 6px;font:600 14.5px/1.1 var(--body);color:#3C4043;white-space:nowrap}
+.nvview button+button{border-left:1px solid #DADCE0}
+.nvview button[aria-pressed="true"]{background:#E8F0FE;color:#1A73E8}
 .nvlm{pointer-events:none}
 .nvlm i{display:block;width:10px;height:10px;border-radius:50%;background:#fff;border:2.5px solid #5F6368}
 .nvlm span{position:absolute;left:14px;top:-5px;white-space:nowrap;font:600 12.5px/1.2 var(--body);color:#202124;background:rgba(255,255,255,.93);border-radius:6px;padding:2px 6px;box-shadow:0 1px 2px rgba(60,64,67,.3);max-width:170px;overflow:hidden;text-overflow:ellipsis}
@@ -1137,6 +1147,7 @@ function viewMethod() {
     '<li><b>The route</b> follows the park walkways from OpenStreetMap and is worked out on the phone. The paths for all four parks save themselves when the app opens with a connection, so after that it needs no signal. Only the background map picture does.</li>' +
     '<li><b>It keeps to the open walkways:</b> no ride queues, no ride exits, and not the Main Street bypass in Magic Kingdom, which Disney opens only at busy times. If a path is roped off for a parade or a show, walk around and it finds a new route.</li>' +
     '<li><b>Start</b> follows you: the sign at the top gives the next move and names a ride or place to eat beside it, because paths in a park have no names. If you wander off the route it finds a new one. Start is greyed out until your phone is inside that park, and the line under it says why.</li>' +
+    '<li><b>Which way is up:</b> while it follows you, the card offers three views. North up is the plain map. Turn with me spins the map so the way you face is at the top. 3D does the same and tips the map back to show further ahead. Touch the map to look around and it goes back to north up until you tap Re-center. The turning views load more of the background map, so on a weak signal North up fills in fastest.</li>' +
     '<li><b>The arrow</b> (compass button) points along the path. It uses the phone compass when the browser shares it, otherwise the direction you have been walking. Compasses drift near big steel buildings.</li>' +
     '<li><b>GPS</b> is good to about 15 to 30 feet outdoors and poor indoors and in queues, so trust the signs in front of you over the dot.</li>' +
     '<li><b>Open in Google Maps and Open in Apple Maps</b> hand the same destination to those apps. Apple Maps can save an area for offline use and shows walking directions on an Apple Watch. Google\'s offline maps do not include walking directions.</li></ul></section>';
@@ -2294,7 +2305,7 @@ function nvOrient(e) {
   if (h == null || isNaN(h)) return;
   var so = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : typeof window.orientation === 'number' ? window.orientation : 0;
   nvHd.compass = (h + so + 720) % 360; nvHd.compassAt = Date.now();
-  if (!nvHd.raf) nvHd.raf = requestAnimationFrame(function () { nvHd.raf = 0; nvBeam(); nvTurnArrow(); if (nav && Date.now() - (nav.painted || 0) > 700) navPaint(); });
+  if (!nvHd.raf) nvHd.raf = requestAnimationFrame(function () { nvHd.raf = 0; nvBeam(); nvTurnArrow(); nvSpin(); if (nav && Date.now() - (nav.painted || 0) > 700) navPaint(); });
 }
 function nvCompassOn() {      /* has to run inside a tap: the iPhone only asks then */
   if (nvHd.on) return;
@@ -2321,14 +2332,16 @@ function nvMapInit() {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, className: 'nvtiles' }).addTo(nvMap);
   nvMap.on('dragstart', function () { if (nav && nav.follow) { nav.follow = false; navPaint(); } });
   nvMap.on('moveend zoomend', nvDeclutter);
+  el.addEventListener('pointerdown', function () { if (nav && nav.spun) { nav.follow = false; nvView(); navPaint(); } }, true);      /* touch the turned map to look around: it goes back to north up until Re-center */
   nvLy = {};
 }
 function nvLLs(pts) { return pts.map(function (q) { return nvLL(nav.D, q[0], q[1]); }); }
 function nvDrawBase() {      /* the walkways themselves, so there is a map to read even when the background picture cannot load */
   var L = window.L, D = nav.D, segs = [], i;
-  if (nvLy.base) nvMap.removeLayer(nvLy.base);
+  if (nvLy.base) nvMap.removeLayer(nvLy.base); if (nvLy.baseR) nvMap.removeLayer(nvLy.baseR);
+  nvLy.baseR = L.canvas({ padding: nav.spun ? 0.1 : 0.4 });      /* the turned map is a much bigger square, so its drawing surface gets less margin */
   for (i = 0; i < D.e1; i++) segs.push([nvLL(D, D.x[D.ea[i]], D.y[D.ea[i]]), nvLL(D, D.x[D.eb[i]], D.y[D.eb[i]])]);
-  nvLy.base = L.polyline(segs, { renderer: L.canvas({ padding: 0.4 }), color: '#fff', weight: 5, opacity: 0.6, interactive: false }).addTo(nvMap);
+  nvLy.base = L.polyline(segs, { renderer: nvLy.baseR, color: '#fff', weight: 5, opacity: 0.6, interactive: false }).addTo(nvMap);
 }
 function nvClear(keys) { keys.forEach(function (k) { if (nvLy[k]) { nvMap.removeLayer(nvLy[k]); nvLy[k] = null; } }); }
 function nvDrawRoute() {
@@ -2342,23 +2355,65 @@ function nvDrawRoute() {
   var g = L.layerGroup(), seen = {};
   rt.steps.forEach(function (st) {
     if (!st.lm || seen[st.lm.key]) return; seen[st.lm.key] = 1;
-    L.marker([st.lm.lat, st.lm.lng], { icon: L.divIcon({ className: 'nvlm', html: '<i></i><span>' + esc(st.lm.name) + '</span>', iconSize: [10, 10], iconAnchor: [5, 5] }), interactive: false, keyboard: false, zIndexOffset: 200 }).addTo(g);
+    L.marker([st.lm.lat, st.lm.lng], { icon: L.divIcon({ className: 'nvlm', html: '<div class="nvk"><i></i><span>' + esc(st.lm.name) + '</span></div>', iconSize: [10, 10], iconAnchor: [5, 5] }), interactive: false, keyboard: false, zIndexOffset: 200 }).addTo(g);
   });
-  L.marker([nav.dest.lat, nav.dest.lng], { icon: L.divIcon({ className: 'nvlm dest', html: '<span>' + esc(nav.dest.name) + '</span>', iconSize: [10, 10], iconAnchor: [5, -4] }), interactive: false, keyboard: false, zIndexOffset: 650 }).addTo(g);
+  L.marker([nav.dest.lat, nav.dest.lng], { icon: L.divIcon({ className: 'nvlm dest', html: '<div class="nvk"><span>' + esc(nav.dest.name) + '</span></div>', iconSize: [10, 10], iconAnchor: [5, -4] }), interactive: false, keyboard: false, zIndexOffset: 650 }).addTo(g);
   nvLy.lms = g.addTo(nvMap); nvDeclutter();
 }
 function nvDeclutter() {      /* name tags that would sit on top of one another: the destination stays, then the earliest along the way */
-  if (!nvLy.lms || !nvMap) return; var ms = [], kept = [], box = nvMap.getContainer().getBoundingClientRect(), sz = nvMap.getSize();
+  if (!nvLy.lms || !nvMap) return; var ms = [], kept = [], box = $('#nav').getBoundingClientRect();
   nvLy.lms.eachLayer(function (m) { if (m.getElement && m.getElement()) ms.push(m); });
   ms.sort(function (a, b) { return (b.getElement().classList.contains('dest') ? 1 : 0) - (a.getElement().classList.contains('dest') ? 1 : 0); });
   ms.forEach(function (m) {
-    var el = m.getElement(), sp = el.querySelector('span'), dest = el.classList.contains('dest'), pt = nvMap.latLngToContainerPoint(m.getLatLng()), on = pt.x >= 0 && pt.x <= sz.x && pt.y >= 0 && pt.y <= sz.y, r;
+    var el = m.getElement(), sp = el.querySelector('span'), dest = el.classList.contains('dest'), q = el.getBoundingClientRect(), cx = (q.left + q.right) / 2, cy = (q.top + q.bottom) / 2, on = cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom, r;
     el.classList.remove('off', 'l'); sp.style.removeProperty('--dx'); r = sp.getBoundingClientRect();
     if (!dest && r.right > box.right - 6) { el.classList.add('l'); r = sp.getBoundingClientRect(); }
     if (dest && on && (r.left < box.left + 6 || r.right > box.right - 6)) { sp.style.setProperty('--dx', Math.round(r.left < box.left + 6 ? box.left + 6 - r.left : box.right - 6 - r.right) + 'px'); r = sp.getBoundingClientRect(); }      /* keep the place name on the screen while its pin is */
     if (kept.some(function (k) { return !(r.right + 4 < k.left || r.left - 4 > k.right || r.bottom + 3 < k.top || r.top - 3 > k.bottom); })) el.classList.add('off'); else kept.push(r);
   });
 }
+/* ---------- which way is up ---------- */
+/* North up is the plain map. Turn with me spins it so the way you face is at the top. 3D does the same and tips the map back.
+   The map is one flat picture, so it is turned as a whole: while turned it is a big square centred on your dot, so no corner ever shows. */
+var NVV = [['north', 'North up'], ['turn', 'Turn with me'], ['tilt', '3D']], NV_TILT = 38, NV_PERS = 820;
+function nvSpinOn() { return !!(nav && nvMap && nav.state === 'go' && nav.view !== 'north' && nav.follow && nav.mode === 'map'); }
+function nvView(force) {      /* put the map in the shape the chosen view needs */
+  var el = $('#navmap'), root = $('#nav'); if (!el || !root || !nvMap || !nav) return;
+  var on = nvSpinOn(), tilt = on && nav.view === 'tilt', key = on ? nav.view + ' ' + root.clientWidth + 'x' + root.clientHeight : '';
+  if (!force && key === (nav.vkey || '')) return;
+  nav.vkey = key; nav.spun = on; root.classList.toggle('spin', on); root.classList.toggle('tilt', tilt);
+  var fog = $('#nvfog');
+  if (on) {
+    var W = root.clientWidth, H = root.clientHeight, top = $('#nvtop'), sh = $('#nvsheet'), wide = window.matchMedia('(min-width:900px)').matches, t = NV_TILT * Math.PI / 180;
+    var vt = wide ? 0 : (top ? top.offsetHeight : 110), vb = wide ? H : H - (sh ? sh.offsetHeight : 170), px = W / 2, py = Math.round(vt + (vb - vt) * (tilt ? 0.74 : 0.64));      /* where your dot sits: low in the open part of the screen, to see further ahead */
+    var R = Math.ceil(Math.max(Math.hypot(px, py), Math.hypot(W - px, py), Math.hypot(px, H - py), Math.hypot(W - px, H - py)) * (tilt ? 1.15 : 1)) + 6;
+    if (tilt) R = Math.min(R, 640);      /* tipped back, the far edge is under the haze anyway: keep the square a size every phone can draw sharply */
+    el.style.left = (px - R) + 'px'; el.style.top = (py - R) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.width = el.style.height = 2 * R + 'px';
+    root.style.setProperty('--nvsy', tilt ? (1 / Math.cos(t)).toFixed(3) : '1');
+    if (fog) {      /* haze over the far edge of the tipped map: solid past the edge, then fading out over the map */
+      var edge = Math.max(0, Math.round(py - R * Math.cos(t) * NV_PERS / (NV_PERS + R * Math.sin(t))));
+      fog.style.height = tilt ? (edge + 84) + 'px' : '0'; fog.style.background = tilt ? 'linear-gradient(#DDE4EA ' + Math.round(100 * (edge + 8) / (edge + 84)) + '%,rgba(221,228,234,0))' : '';
+    }
+  } else {
+    ['left', 'top', 'right', 'bottom', 'width', 'height', 'transform'].forEach(function (k) { el.style[k] = ''; });
+    root.style.setProperty('--nvrot', '0deg'); root.style.setProperty('--nvsy', '1'); nav.rot = 0; if (fog) fog.style.height = '0';
+  }
+  nvMap.invalidateSize({ pan: false });
+  ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'].forEach(function (k) { if (nvMap[k]) nvMap[k][on ? 'disable' : 'enable'](); });
+  nvDrawBase();
+  var p = geo.pos; if (p && nav.live) nvMap.setView([p.lat, p.lng], nvMap.getZoom(), { animate: false });
+  nvSpin(true);
+}
+function nvSpin(now) {      /* turn the map so the way you face is up, going the short way round */
+  if (!nav || !nav.spun) return; var el = $('#navmap'), root = $('#nav'), h = nvHeading(); if (!el) return;
+  var cur = nav.rot || 0; if (h != null) cur += ((h - cur + 540) % 360) - 180;
+  if (!now && Math.abs(cur - (nav.rot || 0)) < 1.5) return;
+  nav.rot = cur;
+  el.style.transform = (nav.view === 'tilt' ? 'perspective(' + NV_PERS + 'px) rotateX(' + NV_TILT + 'deg) ' : '') + 'rotate(' + (-cur).toFixed(1) + 'deg)';
+  root.style.setProperty('--nvrot', cur.toFixed(1) + 'deg');
+  clearTimeout(nav.dcl); nav.dcl = setTimeout(nvDeclutter, 380);
+}
+window.addEventListener('resize', function () { if (nav && nvMap) nvView(); });
 function nvTrim() {      /* the part already walked drops away */
   var rt = nav.rt, pr = nav.prog; if (!nvLy.dots || !pr) return;
   var rest = [[pr.x, pr.y]].concat(rt.pts.slice(pr.i + 1)), ll = nvLLs(rest.length > 1 ? rest : [rest[0], rt.pts[rt.pts.length - 1]]);
@@ -2437,7 +2492,7 @@ function navFix() {      /* runs on every new position */
   var rem = rt.len - pr.s; if (rem < rt.best) rt.best = rem;
   nav.wrong = pr.d <= tol && rem > rt.best + 15;
   if (rem <= 12 || Math.hypot(xy[0] - rt.dxy[0], xy[1] - rt.dxy[1]) <= 20) { nav.state = 'arrived'; nav.steps = false; nvWake(false); }
-  nvTrim(); nvMe(); if (nav.follow) nvFollow(); nvTurnArrow(); navPaint();
+  nvTrim(); nvMe(); if (nav.follow) nvFollow(); nvTurnArrow(); nvSpin(); navPaint();
 }
 function nvFollow() { var p = geo.pos, calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; if (p && nvMap) nvMap.setView([p.lat, p.lng], Math.max(nvMap.getZoom(), 18), calm ? { animate: false } : { animate: true, duration: 0.5 }); }
 function nvWake(on) {
@@ -2545,6 +2600,8 @@ function nvCardHtml() {
       '<button data-nv="steps" aria-label="' + (nav.steps ? 'Hide steps' : 'Show steps') + '" aria-pressed="' + nav.steps + '">' + nvIco('steps') + '</button>' +
       '<button data-nv="mode" aria-label="' + (nav.mode === 'arrow' ? 'Show the map' : 'Show the arrow') + '" aria-pressed="' + (nav.mode === 'arrow') + '">' + nvIco(nav.mode === 'arrow' ? 'map' : 'compass') + '</button>' +
       '<button class="x" data-nv="exit" aria-label="End directions">' + nvIco('x') + '</button></div></div>' +
+      (nav.mode === 'arrow' ? '' : '<div class="nvview" role="group" aria-label="Which way is up on the map">' + NVV.map(function (v) { return '<button data-nv="view" data-v="' + v[0] + '" aria-pressed="' + (nav.view === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>' +
+        (nav.view !== 'north' && nav.live && nvHeading() == null ? '<p class="nvnote">The map turns once it knows which way you face. Start walking.</p>' : '')) +
       (p && p.acc > 45 && nav.live ? '<p class="nvnote">GPS is weak here, good to about ' + nvDist(p.acc) + '. The dot may drift.</p>' : '') + (nav.steps ? nvStepsHtml() + nvExtHtml() : '');
   } else {
     h += '<div class="nvsum"><b>You are here</b></div><p class="nvline"><b>' + esc(d.name) + '</b>' + (dl ? '. ' + esc(dl) + '.' : '') + '</p><div class="nvbtns"><button class="nvgo" data-nv="exit">Done</button></div>';
@@ -2571,14 +2628,16 @@ function navPaint() {
   arw.hidden = !arrow;
   if (arrow) { h = nvArrowHtml(); var key = h.replace(/rotate\([^)]*\)/, ''); if (key !== nav.hArw) { arw.innerHTML = h; nav.hArw = key; } }
   rec.hidden = !(nav.state === 'go' && !nav.follow && !arrow);
-  $('#nav').className = 'nav ' + nav.state + (arrow ? ' arrow' : '');
+  rec.style.bottom = window.matchMedia('(min-width:900px)').matches ? '' : (card.offsetHeight + 14) + 'px';
+  $('#nav').className = 'nav ' + nav.state + (arrow ? ' arrow' : '') + (nav.spun ? ' spin' : '') + (nav.spun && nav.view === 'tilt' ? ' tilt' : '');
+  nvView();
 }
 function openNav(slug) {
   var key = (bySlug[slug] ? 'r:' : 'f:') + slug, d = nvPoi(key), el = $('#nav'); if (!d || !el) return;
   if (nav && nav.key === key) return;
   if (nav) nvTeardown();
-  nav = { key: key, dest: d, park: d.park, state: 'load', from: 'auto', steps: false, mode: 'map', follow: true, rt: null, D: null, err: null, t0: Date.now(), live: false, offN: 0 };
-  el.innerHTML = '<div id="navmap"></div><div class="nvtop" id="nvtop"></div><div class="nvarrow" id="nvarrow" hidden></div><button class="nvrec" id="nvrec" data-nv="rec" hidden>' + nvIco('target') + 'Re-center</button><div class="nvsheet" id="nvsheet"></div>';
+  nav = { key: key, dest: d, park: d.park, state: 'load', from: 'auto', steps: false, mode: 'map', follow: true, rt: null, D: null, err: null, t0: Date.now(), live: false, offN: 0, view: store.get('navview', 'north'), rot: 0, spun: false };
+  el.innerHTML = '<div id="navmap"></div><div class="nvfog" id="nvfog"></div><div class="nvtop" id="nvtop"></div><div class="nvarrow" id="nvarrow" hidden></div><button class="nvrec" id="nvrec" data-nv="rec" hidden>' + nvIco('target') + 'Re-center</button><div class="nvsheet" id="nvsheet"></div>';
   el.hidden = false; document.body.classList.add('has-nav'); document.title = 'Directions to ' + d.name + ' | ' + TITLE;
   geoStart(); navPaint();
   var ready = function () { if (nav && nav.key === key && nav.D && nvMap) { nvDrawBase(); navCompute(); } };
@@ -2592,7 +2651,7 @@ function nvTeardown() {
 }
 function closeNav() {
   if (!nav) return; nvTeardown();
-  var el = $('#nav'); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('has-nav');
+  var el = $('#nav'); el.hidden = true; el.innerHTML = ''; el.className = 'nav'; el.style.removeProperty('--nvrot'); el.style.removeProperty('--nvsy'); document.body.classList.remove('has-nav');
   if (!(view === 'tracker' || view === 'food')) geoStop();
   document.title = sheetSlug ? bySlug[sheetSlug].name + ' | ' + TITLE : foodSlug ? fBy[foodSlug].n + ' | ' + TITLE : TITLE;
 }
@@ -2602,6 +2661,7 @@ function navAct(a, t) {
   if (a === 'exit') { navExit(); return; }
   if (a === 'ext') nav.ask = t.dataset.app;
   if (a === 'askno') nav.ask = null;
+  if (a === 'view') { nav.view = t.dataset.v; store.set('navview', nav.view); if (nav.view !== 'north') { nav.follow = true; nvCompassOn(); nvFollow(); } }
   if (a === 'startoff') { nav.why = Date.now(); setTimeout(function () { if (nav) navPaint(); }, 2700); }      /* a tap on the greyed button points at the reason */
   if (a === 'flagok') store.set('navflag', 1);
   if (a === 'about') { store.set('navflag', 1); pendAbout = 'nosignal'; location.hash = '#/about'; return; }
@@ -2626,7 +2686,7 @@ window.RGnav = {
   sim: function (lat, lng, acc, hd, sp) { onPos({ coords: { latitude: lat, longitude: lng, accuracy: acc || 8, heading: hd == null ? null : hd, speed: sp == null ? null : sp } }); },
   state: function () {
     return nav ? { state: nav.state, live: nav.live, from: nav.rt && nav.rt.from, len: nav.rt && Math.round(nav.rt.len), off: nav.rt && nav.rt.off, prog: nav.prog && Math.round(nav.prog.s), wrong: nav.wrong, follow: nav.follow, mode: nav.mode,
-      steps: nav.rt && nav.rt.steps.map(function (x) { return Math.round(x.s) + ' ' + x.ic + ' ' + x.text; }), ll: nav.rt && nvLLs(nav.rt.pts), heading: nvHeading(),
+      steps: nav.rt && nav.rt.steps.map(function (x) { return Math.round(x.s) + ' ' + x.ic + ' ' + x.text; }), ll: nav.rt && nvLLs(nav.rt.pts), heading: nvHeading(), view: nav.view, spun: nav.spun, rot: nav.rot,
       map: nvMap && { c: [nvMap.getCenter().lat, nvMap.getCenter().lng], z: nvMap.getZoom(), me: nvLy.me ? [nvLy.me.getLatLng().lat, nvLy.me.getLatLng().lng] : null, layers: Object.keys(nvLy).filter(function (k) { return nvLy[k]; }) } } : null;
   },
   check: function (k) {
