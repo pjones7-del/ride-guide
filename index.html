@@ -499,6 +499,8 @@ body.has-nav{overflow:hidden}
 .nvaskh{margin:0 0 2px;font-size:19px;line-height:1.25;color:#202124}
 .nvcard.ask .nvline{margin-top:8px;font-size:16px;line-height:1.42}
 a.nvgo{text-decoration:none}
+.nvgo.off{background:#E8EAED;color:#80868B;cursor:default}
+.nvnote.hot{background:#FEF7E0;color:#3C4043;border-radius:10px;padding:8px 10px;margin-left:-10px;margin-right:-10px}
 .newtag{display:inline-block;margin-right:3px;padding:1px 7px 2px;border-radius:999px;background:#1A73E8;color:#fff;font:700 11.5px/1.3 var(--body);vertical-align:1px}
 .newbox{margin:2px 0 10px;padding:10px 12px 4px;background:#EAF2FB;border-left:5px solid var(--l2)}
 .newbox .newhd{margin:0 0 2px;font-size:17.5px}
@@ -1134,7 +1136,7 @@ function viewMethod() {
     '<li><b>Directions</b> is on every ride page, every food page and every map pin. On the Tracker and Food lists, tapping the blue walking time does the same.</li>' +
     '<li><b>The route</b> follows the park walkways from OpenStreetMap and is worked out on the phone. The paths for all four parks save themselves when the app opens with a connection, so after that it needs no signal. Only the background map picture does.</li>' +
     '<li><b>It keeps to the open walkways:</b> no ride queues, no ride exits, and not the Main Street bypass in Magic Kingdom, which Disney opens only at busy times. If a path is roped off for a parade or a show, walk around and it finds a new route.</li>' +
-    '<li><b>Start</b> follows you: the sign at the top gives the next move and names a ride or place to eat beside it, because paths in a park have no names. If you wander off the route it finds a new one.</li>' +
+    '<li><b>Start</b> follows you: the sign at the top gives the next move and names a ride or place to eat beside it, because paths in a park have no names. If you wander off the route it finds a new one. Start is greyed out until your phone is inside that park, and the line under it says why.</li>' +
     '<li><b>The arrow</b> (compass button) points along the path. It uses the phone compass when the browser shares it, otherwise the direction you have been walking. Compasses drift near big steel buildings.</li>' +
     '<li><b>GPS</b> is good to about 15 to 30 feet outdoors and poor indoors and in queues, so trust the signs in front of you over the dot.</li>' +
     '<li><b>Open in Google Maps and Open in Apple Maps</b> hand the same destination to those apps. Apple Maps can save an area for offline use and shows walking directions on an Apple Watch. Google\'s offline maps do not include walking directions.</li></ul></section>';
@@ -2486,15 +2488,15 @@ function navLink(t) {      /* true when a tap should go through as an ordinary l
   if (a === 'extgo') { seen[app] = 1; store.set('navext', seen); setTimeout(function () { if (nav) { nav.ask = null; nav.hCard = null; navPaint(); } }, 600); return true; }
   return false;
 }
-function nvNote() {      /* why the route does not start from the phone, in plain words */
+function nvNote() {      /* why Start is greyed out and the route does not begin at the phone, in plain words */
   var rt = nav.rt; if (!rt || rt.from === 'me') return '';
   var from = '<b>' + esc(rt.fromName) + '</b>', park = P[nav.park].name;
-  if (nav.from !== 'auto' && nav.from !== 'me') return 'Starting from ' + from + '. Choose My location above to follow along live.';
-  if (geo.err === 'denied') return 'Location is blocked for this page, so this starts at ' + from + '. Pick where you are above, or allow location in the browser settings.';
-  if (geo.err === 'none') return 'This browser cannot share a location, so this starts at ' + from + '. Pick where you are above.';
-  if (!geo.at) return Date.now() - nav.t0 < 9000 ? 'Finding you. Until then this starts at ' + from + '.' : 'No location yet, so this starts at ' + from + '. Pick where you are above.';
-  if (geo.here && geo.here.park !== nav.park) return 'You are in ' + P[geo.here.park].name + ', so this starts at ' + from + ' in ' + park + '.';
-  return 'You are not in ' + park + ', so this starts at ' + from + ', near the entrance. Live directions start once you are in the park.';
+  if (nav.from !== 'auto' && nav.from !== 'me') return 'This route starts at ' + from + '. To use Start and be followed live, choose My location above.';
+  if (geo.err === 'denied') return 'Start needs your location, and it is blocked for this page. Allow location in the browser settings, or pick where you are above. For now this starts at ' + from + '.';
+  if (geo.err === 'none') return 'Start needs a location and this browser cannot share one. Pick where you are above. For now this starts at ' + from + '.';
+  if (!geo.at) return Date.now() - nav.t0 < 9000 ? 'Finding you. Start turns on when your location comes in. Until then this starts at ' + from + '.' : 'No location yet, so Start is off and this starts at ' + from + '. Pick where you are above.';
+  if (geo.here && geo.here.park !== nav.park) return 'Start turns on once you are in ' + park + '. You are in ' + P[geo.here.park].name + ' now, so this starts at ' + from + '.';
+  return 'Start turns on once you are in ' + park + '. You are not there now, so this starts at ' + from + ', near the entrance.';
 }
 function nvStepsHtml() {
   var rt = nav.rt, h = '<ol class="nvsteps">';
@@ -2533,9 +2535,10 @@ function nvCardHtml() {
   if (nav.state === 'preview') {
     var note = nvNote();
     h += '<div class="nvsum"><b>' + min + ' min</b><span>' + nvDist(rem) + '</span></div><p class="nvline">Walking to <b>' + esc(d.name) + '</b>' + nvWhere() + (dl ? '. ' + esc(dl) + '.' : '.') + '</p><div class="nvbtns">' +
-      (rt.from === 'me' ? '<button class="nvgo" data-nv="start">' + nvIco('pass') + 'Start</button>' : '') +
+      (rt.from === 'me' ? '<button class="nvgo" data-nv="start">' + nvIco('pass') + 'Start</button>'
+        : '<button class="nvgo off" data-nv="startoff" aria-disabled="true"' + (note ? ' aria-describedby="nvwhy"' : '') + '>' + nvIco('pass') + 'Start</button>') +      /* greyed, never hidden: the line under it says what turns it on */
       '<button class="nvpill' + (rt.from === 'me' ? '' : ' pri') + '" data-nv="steps" aria-expanded="' + nav.steps + '">' + nvIco('steps') + (nav.steps ? 'Hide steps' : 'Steps') + '</button></div>' +
-      (note ? '<p class="nvnote">' + note + '</p>' : '') + (nav.steps ? nvStepsHtml() : nvFlagHtml()) + nvExtHtml();
+      (note ? '<p class="nvnote' + (nav.why && Date.now() - nav.why < 2600 ? ' hot' : '') + '" id="nvwhy">' + note + '</p>' : '') + (nav.steps ? nvStepsHtml() : nvFlagHtml()) + nvExtHtml();
   } else if (nav.state === 'go') {
     var eta = et(new Date(Date.now() + min * 60000).toISOString()), p = geo.pos;
     h += '<div class="nvrow"><div class="nvsum"><b>' + min + ' min</b><span>' + nvDist(rem) + (eta ? ', arrive ' + eta : '') + '</span></div><div class="nvacts">' +
@@ -2599,6 +2602,7 @@ function navAct(a, t) {
   if (a === 'exit') { navExit(); return; }
   if (a === 'ext') nav.ask = t.dataset.app;
   if (a === 'askno') nav.ask = null;
+  if (a === 'startoff') { nav.why = Date.now(); setTimeout(function () { if (nav) navPaint(); }, 2700); }      /* a tap on the greyed button points at the reason */
   if (a === 'flagok') store.set('navflag', 1);
   if (a === 'about') { store.set('navflag', 1); pendAbout = 'nosignal'; location.hash = '#/about'; return; }
   var refit = false;
