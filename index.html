@@ -543,7 +543,10 @@ a.nvgo{text-decoration:none}
 .nav.spin .nvk,.nav.spin .nvpin svg{transition:transform .3s linear}
 .nav.tilt{background:#DDE4EA}
 .nvfog{position:absolute;left:0;right:0;top:0;height:0;z-index:2;pointer-events:none;background:linear-gradient(#DDE4EA 62%,rgba(221,228,234,0))}
-.nvview{display:flex;margin-top:12px;border:1px solid #DADCE0;border-radius:999px;overflow:hidden;background:#fff}
+.nvviews{display:flex;gap:8px;margin-top:12px;align-items:stretch}
+.nvview{display:flex;flex:1 1 auto;border:1px solid #DADCE0;border-radius:999px;overflow:hidden;background:#fff}
+.nv3d{flex:0 0 auto;min-width:64px;border:1px solid #DADCE0;border-radius:999px;background:#fff;color:#3C4043;font:700 14.5px/1.1 var(--body);padding:11px 14px}
+.nv3d[aria-pressed="true"]{background:#E8F0FE;border-color:#1A73E8;color:#1A73E8}
 .nvview button{flex:1 1 auto;min-width:0;border:0;background:none;padding:11px 6px;font:600 14.5px/1.1 var(--body);color:#3C4043;white-space:nowrap}
 .nvview button+button{border-left:1px solid #DADCE0}
 .nvview button[aria-pressed="true"]{background:#E8F0FE;color:#1A73E8}
@@ -1147,7 +1150,7 @@ function viewMethod() {
     '<li><b>The route</b> follows the park walkways from OpenStreetMap and is worked out on the phone. The paths for all four parks save themselves when the app opens with a connection, so after that it needs no signal. Only the background map picture does.</li>' +
     '<li><b>It keeps to the open walkways:</b> no ride queues, no ride exits, and not the Main Street bypass in Magic Kingdom, which Disney opens only at busy times. If a path is roped off for a parade or a show, walk around and it finds a new route.</li>' +
     '<li><b>Start</b> follows you: the sign at the top gives the next move and names a ride or place to eat beside it, because paths in a park have no names. If you wander off the route it finds a new one. Start is greyed out until your phone is inside that park, and the line under it says why.</li>' +
-    '<li><b>Which way is up:</b> while it follows you, the card offers three views. North up is the plain map. Turn with me spins the map so the way you face is at the top. 3D does the same and tips the map back to show further ahead. Touch the map to look around and it goes back to north up until you tap Re-center. The turning views load more of the background map, so on a weak signal North up fills in fastest.</li>' +
+    '<li><b>Which way is up:</b> while it follows you, the card has North up and Turn with me. North up is the plain map. Turn with me spins the map so the way you face is at the top. The 3D button beside them tips the map back to show further ahead, and switches Turn with me on with it. Touch the map to look around and it goes back to north up until you tap Re-center. The turning views load more of the background map, so on a weak signal North up fills in fastest.</li>' +
     '<li><b>The arrow</b> (compass button) points along the path. It uses the phone compass when the browser shares it, otherwise the direction you have been walking. Compasses drift near big steel buildings.</li>' +
     '<li><b>GPS</b> is good to about 15 to 30 feet outdoors and poor indoors and in queues, so trust the signs in front of you over the dot.</li>' +
     '<li><b>Open in Google Maps and Open in Apple Maps</b> hand the same destination to those apps. Apple Maps can save an area for offline use and shows walking directions on an Apple Watch. Google\'s offline maps do not include walking directions.</li></ul></section>';
@@ -2373,9 +2376,9 @@ function nvDeclutter() {      /* name tags that would sit on top of one another:
   });
 }
 /* ---------- which way is up ---------- */
-/* North up is the plain map. Turn with me spins it so the way you face is at the top. 3D does the same and tips the map back.
+/* North up is the plain map. Turn with me spins it so the way you face is at the top. 3D is an extra on top of that: it tips the map back.
    The map is one flat picture, so it is turned as a whole: while turned it is a big square centred on your dot, so no corner ever shows. */
-var NVV = [['north', 'North up'], ['turn', 'Turn with me'], ['tilt', '3D']], NV_TILT = 38, NV_PERS = 820;
+var NV_TILT = 38, NV_PERS = 820;
 function nvSpinOn() { return !!(nav && nvMap && nav.state === 'go' && nav.view !== 'north' && nav.follow && nav.mode === 'map'); }
 function nvView(force) {      /* put the map in the shape the chosen view needs */
   var el = $('#navmap'), root = $('#nav'); if (!el || !root || !nvMap || !nav) return;
@@ -2600,7 +2603,10 @@ function nvCardHtml() {
       '<button data-nv="steps" aria-label="' + (nav.steps ? 'Hide steps' : 'Show steps') + '" aria-pressed="' + nav.steps + '">' + nvIco('steps') + '</button>' +
       '<button data-nv="mode" aria-label="' + (nav.mode === 'arrow' ? 'Show the map' : 'Show the arrow') + '" aria-pressed="' + (nav.mode === 'arrow') + '">' + nvIco(nav.mode === 'arrow' ? 'map' : 'compass') + '</button>' +
       '<button class="x" data-nv="exit" aria-label="End directions">' + nvIco('x') + '</button></div></div>' +
-      (nav.mode === 'arrow' ? '' : '<div class="nvview" role="group" aria-label="Which way is up on the map">' + NVV.map(function (v) { return '<button data-nv="view" data-v="' + v[0] + '" aria-pressed="' + (nav.view === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>' +
+      (nav.mode === 'arrow' ? '' : '<div class="nvviews"><div class="nvview" role="group" aria-label="Which way is up on the map">' +      /* a pair, plus 3D as an extra on top of Turn with me */
+        '<button data-nv="view" data-v="north" aria-pressed="' + (nav.view === 'north') + '">North up</button>' +
+        '<button data-nv="view" data-v="turn" aria-pressed="' + (nav.view !== 'north') + '">Turn with me</button></div>' +
+        '<button class="nv3d" data-nv="view" data-v="tilt" aria-pressed="' + (nav.view === 'tilt') + '" aria-label="3D, tipped back to see further ahead">3D</button></div>' +
         (nav.view !== 'north' && nav.live && nvHeading() == null ? '<p class="nvnote">The map turns once it knows which way you face. Start walking.</p>' : '')) +
       (p && p.acc > 45 && nav.live ? '<p class="nvnote">GPS is weak here, good to about ' + nvDist(p.acc) + '. The dot may drift.</p>' : '') + (nav.steps ? nvStepsHtml() + nvExtHtml() : '');
   } else {
@@ -2661,7 +2667,9 @@ function navAct(a, t) {
   if (a === 'exit') { navExit(); return; }
   if (a === 'ext') nav.ask = t.dataset.app;
   if (a === 'askno') nav.ask = null;
-  if (a === 'view') { nav.view = t.dataset.v; store.set('navview', nav.view); if (nav.view !== 'north') { nav.follow = true; nvCompassOn(); nvFollow(); } }
+  if (a === 'view') {      /* 3D is Turn with me plus the tip-back: it switches Turn with me on, and off again leaves it on */
+    var v = t.dataset.v; nav.view = v === 'tilt' ? (nav.view === 'tilt' ? 'turn' : 'tilt') : v === 'turn' ? (nav.view === 'north' ? 'turn' : nav.view) : 'north'; store.set('navview', nav.view); if (nav.view !== 'north') { nav.follow = true; nvCompassOn(); nvFollow(); }
+  }
   if (a === 'startoff') { nav.why = Date.now(); setTimeout(function () { if (nav) navPaint(); }, 2700); }      /* a tap on the greyed button points at the reason */
   if (a === 'flagok') store.set('navflag', 1);
   if (a === 'about') { store.set('navflag', 1); pendAbout = 'nosignal'; location.hash = '#/about'; return; }
