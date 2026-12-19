@@ -1,6 +1,6 @@
 # Ride guide
 
-An unofficial, family-made comfort guide to the rides at Walt Disney World: every ride scored for motion and heights, with live wait times, a map, a one-page summary for each, and a list of where to eat in each park.
+An unofficial, family-made comfort guide to the rides at Walt Disney World: every ride scored for motion and heights, with live wait times, a map, a one-page summary for each, walking directions inside the parks, and a list of where to eat in each park.
 
 Live site: https://pjones7-del.github.io/ride-guide/
 
