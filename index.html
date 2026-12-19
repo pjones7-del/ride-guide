@@ -2387,7 +2387,7 @@ function nvView(force) {      /* put the map in the shape the chosen view needs 
     var W = root.clientWidth, H = root.clientHeight, top = $('#nvtop'), sh = $('#nvsheet'), wide = window.matchMedia('(min-width:900px)').matches, t = NV_TILT * Math.PI / 180;
     var vt = wide ? 0 : (top ? top.offsetHeight : 110), vb = wide ? H : H - (sh ? sh.offsetHeight : 170), px = W / 2, py = Math.round(vt + (vb - vt) * (tilt ? 0.74 : 0.64));      /* where your dot sits: low in the open part of the screen, to see further ahead */
     var R = Math.ceil(Math.max(Math.hypot(px, py), Math.hypot(W - px, py), Math.hypot(px, H - py), Math.hypot(W - px, H - py)) * (tilt ? 1.15 : 1)) + 6;
-    if (tilt) R = Math.min(R, 640);      /* tipped back, the far edge is under the haze anyway: keep the square a size every phone can draw sharply */
+    if (tilt && W < 700) R = Math.min(R, 640);      /* on a phone, tipped back, the far edge is under the haze anyway: keep the square a size every phone can draw sharply */
     el.style.left = (px - R) + 'px'; el.style.top = (py - R) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.width = el.style.height = 2 * R + 'px';
     root.style.setProperty('--nvsy', tilt ? (1 / Math.cos(t)).toFixed(3) : '1');
     if (fog) {      /* haze over the far edge of the tipped map: solid past the edge, then fading out over the map */
